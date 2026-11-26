@@ -236,9 +236,9 @@ func (config *Configuration) Flags() []cli.Flag {
 	}
 }
 
-// Elktail will work in list-only (no follow) mode if appropriate flag is set or if query has date-time filtering enabled
+// Elktail will work in list-only (no follow) mode if appropriate flag is set or if query has end date set
 func (c *Configuration) IsListOnly() bool {
-	return c.ListOnly || c.QueryDefinition.IsDateTimeFiltered()
+	return c.ListOnly || c.QueryDefinition.BeforeDateTime != ""
 }
 
 func (q *QueryDefinition) IsDateTimeFiltered() bool {

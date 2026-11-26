@@ -51,8 +51,8 @@ var formatRegexp = regexp.MustCompile("%[A-Za-z0-9@_.-]+")
 
 const dateFormatDMY = "2006-01-02"
 const dateFormatFull = "2006-01-02T15:04:05.999Z07:00"
-const tailingTimeWindow = 500
-const scrollPageSize = 1000
+const tailingTimeWindow = 500 //ms
+const scrollPageSize = 5000 //
 
 // NewTail creates a new Tailer using configuration
 func NewTail(configuration *Configuration) *Tail {
@@ -151,8 +151,15 @@ func (tail *Tail) selectIndices(configuration *Configuration) {
 			endDate = time.Now().Format(dateFormatFull)
 		}
 
-		tail.indices = findIndicesForTimeRange(tail.client, indices, configuration.SearchTarget.IndexPattern,
+		endpoint := configuration.SearchTarget.Url
+		if configuration.KibanaUrl != "" {
+			endpoint = configuration.KibanaUrl
+		}
+		cache := loadIndexCache(endpoint, configuration.QueryDefinition.TimestampField, indices)
+
+		tail.indices = findIndicesForTimeRange(tail.client, cache, indices, configuration.SearchTarget.IndexPattern,
 			configuration.QueryDefinition.TimestampField, startDate, endDate)
+		cache.save()
 	} else {
 		index := findLastIndex(indices, configuration.SearchTarget.IndexPattern)
 		if index == `` {
@@ -164,7 +171,7 @@ func (tail *Tail) selectIndices(configuration *Configuration) {
 	Info.Printf("Using indices: %s", tail.indices)
 }
 
-func findIndicesForTimeRange(client *elastic.Client, indices []string, indexPattern, timestampField, startDate, endDate string) []string {
+func findIndicesForTimeRange(client *elastic.Client, cache *indexCache, indices []string, indexPattern, timestampField, startDate, endDate string) []string {
 	start := parseElasticTimeStamp(startDate)
 	end := parseElasticTimeStamp(endDate)
 
@@ -200,7 +207,7 @@ func findIndicesForTimeRange(client *elastic.Client, indices []string, indexPatt
 		go func() {
 			defer wg.Done()
 			for idx := range indexChan {
-				minTs, maxTs, err := indexTimeRange(client, idx, timestampField)
+				minTs, maxTs, err := cache.timeRange(client, idx, timestampField)
 				resultChan <- result{index: idx, minTs: minTs, maxTs: maxTs, err: err}
 			}
 		}()
