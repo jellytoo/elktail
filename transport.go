@@ -6,20 +6,29 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"sync"
 
 	"h12.io/socks"
 )
 
+var (
+	transportOnce sync.Once
+	sharedRT      http.RoundTripper
+)
+
 func elktailTransport() http.RoundTripper {
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	transportOnce.Do(func() {
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		tr.MaxIdleConnsPerHost = 8
 
-	if socksProxy := os.Getenv("ELKTAILSOCKS"); socksProxy != "" {
-		dialSocksProxy := socks.Dial(socksProxy)
-		tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			return dialSocksProxy(network, addr)
+		if socksProxy := os.Getenv("ELKTAILSOCKS"); socksProxy != "" {
+			dial := socks.Dial(socksProxy)
+			tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+				return dial(network, addr)
+			}
 		}
-	}
-
-	return tr
+		sharedRT = tr
+	})
+	return sharedRT
 }
