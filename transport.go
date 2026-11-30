@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"time"
 
 	"h12.io/socks"
 )
@@ -21,6 +22,7 @@ func elktailTransport() http.RoundTripper {
 		tr := http.DefaultTransport.(*http.Transport).Clone()
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
 		tr.MaxIdleConnsPerHost = 8
+		tr.IdleConnTimeout = 15 * time.Second
 
 		if socksProxy := os.Getenv("ELKTAILSOCKS"); socksProxy != "" {
 			dial := socks.Dial(socksProxy)

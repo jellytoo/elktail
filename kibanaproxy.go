@@ -44,10 +44,12 @@ func (t *KibanaProxyTransport) RoundTrip(req *http.Request) (*http.Response, err
 	if len(body) > 0 {
 		bodyReader = bytes.NewReader(body)
 	}
-	proxyReq, err := http.NewRequest(http.MethodPost, proxyURL.String(), bodyReader)
+	proxyReq, err := http.NewRequestWithContext(req.Context(), http.MethodPost, proxyURL.String(), bodyReader)
 	if err != nil {
 		return nil, err
 	}
+	// Let Go retry on a stale keep-alive connection (not sent on the wire).
+	proxyReq.Header["Idempotency-Key"] = []string{}
 
 	for name, values := range req.Header {
 		lower := strings.ToLower(name)
